@@ -1,0 +1,9 @@
+node_modules/
+.auth/
+.env
+playwright-report/
+test-results/
+allure-results/
+allure-report/
+blob-report/
+*.log

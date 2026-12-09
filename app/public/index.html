@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ShopDemo Storefront</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a href="/" class="brand">ShopDemo</a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="/">Catalog</a>
+        <a href="/orders">Orders</a>
+        <span id="user-badge" data-testid="user-badge" class="meta">Checking session...</span>
+      </nav>
+    </header>
+
+    <main class="container">
+      <h1>Hardware Catalog</h1>
+
+      <form id="search-form" class="search-row" role="search">
+        <label for="search-input" class="hidden">Search products</label>
+        <input
+          id="search-input"
+          data-testid="search-input"
+          type="text"
+          placeholder="Search keyboards, mouse, storage..."
+          aria-label="Search products"
+        />
+        <button type="submit" data-testid="search-btn">Search</button>
+      </form>
+
+      <div id="loading-banner" data-testid="loading-banner" class="banner info hidden" role="status">
+        Loading catalog...
+      </div>
+      <div id="error-banner" data-testid="error-banner" class="banner error hidden" role="alert"></div>
+      <div id="status-banner" data-testid="status-banner" class="banner success hidden" role="status"></div>
+
+      <section id="product-grid" data-testid="product-grid" class="grid" aria-label="Product list"></section>
+    </main>
+
+    <script>
+      const grid = document.getElementById('product-grid');
+      const loadingBanner = document.getElementById('loading-banner');
+      const errorBanner = document.getElementById('error-banner');
+      const statusBanner = document.getElementById('status-banner');
+      const userBadge = document.getElementById('user-badge');
+
+      async function loadUser() {
+        try {
+          const res = await fetch('/api/auth/me');
+          if (!res.ok) {
+            userBadge.innerHTML = '<a href="/login">Sign in</a>';
+            return;
+          }
+          const user = await res.json();
+          userBadge.textContent = `Signed in as ${user.name}`;
+        } catch {
+          userBadge.textContent = 'Guest';
+        }
+      }
+
+      function showError(msg) {
+        errorBanner.textContent = msg;
+        errorBanner.classList.remove('hidden');
+      }
+
+      async function loadProducts(query = '') {
+        errorBanner.classList.add('hidden');
+        statusBanner.classList.add('hidden');
+        loadingBanner.classList.remove('hidden');
+        grid.innerHTML = '';
+
+        try {
+          const url = query ? `/api/products?q=${encodeURIComponent(query)}` : '/api/products';
+          const res = await fetch(url);
+
+          if (res.status === 429) {
+            showError('Too many requests right now. Please wait a moment and try again.');
+            return;
+          }
+          if (!res.ok) {
+            showError('Catalog service is temporarily unavailable. Please retry.');
+            return;
+          }
+
+          const data = await res.json();
+          if (!data.items || data.items.length === 0) {
+            grid.innerHTML = '<p data-testid="empty-state">No products matched your search.</p>';
+            return;
+          }
+
+          for (const item of data.items) {
+            const card = document.createElement('article');
+            card.className = 'card';
+            card.dataset.testid = `product-card-${item.id}`;
+            card.innerHTML = `
+              <h2 data-testid="product-name">${item.name}</h2>
+              <span class="meta" data-testid="product-category">${item.category}</span>
+              <span class="price" data-testid="product-price">INR ${item.priceInr}</span>
+              <span class="meta">In stock: ${item.stock}</span>
+              <button type="button" data-testid="buy-${item.id}">Order Now</button>
+            `;
+            card.querySelector('button').addEventListener('click', () => placeOrder(item.id));
+            grid.appendChild(card);
+          }
+        } catch {
+          showError('Network error while loading products.');
+        } finally {
+          loadingBanner.classList.add('hidden');
+        }
+      }
+
+      async function placeOrder(productId) {
+        errorBanner.classList.add('hidden');
+        statusBanner.classList.add('hidden');
+
+        const res = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ productId, quantity: 1 }),
+        });
+
+        if (res.status === 401) {
+          window.location.href = '/login';
+          return;
+        }
+        if (!res.ok) {
+          showError('Could not place order. Please try again.');
+          return;
+        }
+
+        const order = await res.json();
+        statusBanner.textContent = `Order placed: ${order.id} (${order.productName})`;
+        statusBanner.classList.remove('hidden');
+      }
+
+      document.getElementById('search-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const value = document.getElementById('search-input').value.trim();
+        loadProducts(value);
+      });
+
+      loadUser();
+      loadProducts();
+    </script>
+  </body>
+</html>

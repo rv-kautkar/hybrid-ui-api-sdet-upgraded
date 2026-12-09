@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Orders - ShopDemo</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a href="/" class="brand">ShopDemo</a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="/">Catalog</a>
+        <a href="/orders">Orders</a>
+      </nav>
+    </header>
+
+    <main class="container">
+      <h1>Your Orders</h1>
+      <div id="orders-error" data-testid="orders-error" class="banner error hidden" role="alert"></div>
+
+      <table aria-label="Order history">
+        <thead>
+          <tr>
+            <th>Order ID</th>
+            <th>Product</th>
+            <th>Qty</th>
+            <th>Total</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="orders-body" data-testid="orders-body"></tbody>
+      </table>
+    </main>
+
+    <script>
+      const tbody = document.getElementById('orders-body');
+      const errBox = document.getElementById('orders-error');
+
+      async function loadOrders() {
+        errBox.classList.add('hidden');
+        const res = await fetch('/api/orders');
+        if (res.status === 401) {
+          window.location.href = '/login';
+          return;
+        }
+        if (!res.ok) {
+          errBox.textContent = 'Failed to fetch orders.';
+          errBox.classList.remove('hidden');
+          return;
+        }
+
+        const data = await res.json();
+        tbody.innerHTML = '';
+
+        for (const order of data.items) {
+          const row = document.createElement('tr');
+          row.dataset.testid = `order-row-${order.id}`;
+          row.innerHTML = `
+            <td>${order.id}</td>
+            <td>${order.productName}</td>
+            <td>${order.quantity}</td>
+            <td>INR ${order.totalInr}</td>
+            <td>${order.status}</td>
+            <td><button type="button" class="danger" data-testid="cancel-${order.id}">Cancel</button></td>
+          `;
+          row.querySelector('button').addEventListener('click', () => cancelOrder(order.id));
+          tbody.appendChild(row);
+        }
+      }
+
+      async function cancelOrder(id) {
+        const res = await fetch(`/api/orders/${id}`, { method: 'DELETE' });
+        if (res.ok) {
+          loadOrders();
+        }
+      }
+
+      loadOrders();
+    </script>
+  </body>
+</html>

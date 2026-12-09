@@ -1,0 +1,29 @@
+{
+  "name": "hybrid-ui-api-sdet",
+  "version": "1.1.0",
+  "description": "Hybrid UI + API test automation framework built with Playwright, TypeScript, Zod, axe-core, and Allure",
+  "private": true,
+  "scripts": {
+    "app:start": "node app/server.mjs",
+    "test": "playwright test",
+    "test:hybrid": "playwright test tests/hybrid",
+    "test:chaos": "playwright test tests/resilience",
+    "test:a11y": "playwright test tests/quality/accessibility.spec.ts",
+    "test:visual": "playwright test tests/quality/visual.spec.ts",
+    "test:visual:update": "playwright test tests/quality/visual.spec.ts --update-snapshots",
+    "test:headed": "playwright test --headed",
+    "report:html": "playwright show-report",
+    "report:allure": "allure generate allure-results --clean -o allure-report && allure open allure-report",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.0",
+    "@playwright/test": "^1.49.1",
+    "@types/node": "^22.10.1",
+    "allure-commandline": "^2.32.0",
+    "allure-playwright": "^3.0.6",
+    "dotenv": "^16.4.7",
+    "typescript": "^5.7.2",
+    "zod": "^3.24.1"
+  }
+}
